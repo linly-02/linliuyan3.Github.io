@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能天气预报</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* CSS变量定义 */
+        :root {
+            --primary-color: #3b82f6;
+            --secondary-color: #8b5cf6;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --bg-light: #f8fafc;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        /* 页面基础样式 */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            color: var(--text-primary);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* === 动态背景 === */
+        .weather-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            /* 默认晴天渐变 */
+            background: linear-gradient(to bottom, #87ceeb 0%, #e0f6ff 100%);
+            transition: background 1s ease;
+        }
+
+        /* 不同天气背景 */
+        .weather-background.clear {
+            background: linear-gradient(to bottom, #87ceeb 0%, #e0f6ff 100%);
+        }
+
+        .weather-background.cloudy {
+            background: linear-gradient(to bottom, #b0c4de 0%, #d3d3d3 100%);
+        }
+
+        .weather-background.rainy {
+            background: linear-gradient(to bottom, #708090 0%, #a9a9a9 100%);
+        }
+
+        .weather-background.snowy {
+            background: linear-gradient(to bottom, #e6f2ff 0%, #ffffff 100%);
+        }
+
+        .weather-background.night {
+            background: linear-gradient(to bottom, #191970 0%, #000033 100%);
+        }
+
+        /* 云朵装饰 */
+        .clouds {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 100px;
+            opacity: 0.6;
+        }
+
+        /* 云朵形状 */
+        .cloud::before,
+        .cloud::after {
+            content: '';
+            position: absolute;
+            background: white;
+            border-radius: 100px;
+        }
+
+        .cloud-1 {
+            width: 100px;
+            height: 40px;
+            top: 20%;
+            left: 10%;
+            animation: float 30s ease-in-out infinite;
+        }
+
+        .cloud-1::before {
+            width: 50px;
+            height: 50px;
+            top: -25px;
+            left: 10px;
+        }
+
+        .cloud-1::after {
+            width: 60px;
+            height: 40px;
+            top: -15px;
+            right: 10px;
+        }
+
+        .cloud-2 {
+            width: 120px;
+            height: 45px;
+            top: 40%;
+            right: 15%;
+            animation: float 35s ease-in-out infinite reverse;
+        }
+
+        .cloud-2::before {
+            width: 55px;
+            height: 55px;
+            top: -28px;
+            left: 15px;
+        }
+
+        .cloud-2::after {
+            width: 65px;
+            height: 45px;
+            top: -18px;
+            right: 15px;
+        }
+
+        .cloud-3 {
+            width: 90px;
+            height: 35px;
+            top: 60%;
+            left: 30%;
+            animation: float 40s ease-in-out infinite;
+        }
+
+        .cloud-3::before {
+            width: 45px;
+            height: 45px;
+            top: -20px;
+            left: 8px;
+        }
+
+        .cloud-3::after {
+            width: 50px;
+            height: 35px;
+            top: -12px;
+            right: 8px;
+        }
+
+        /* 云朵浮动动画 */
+        @keyframes float {
+            0%, 100% {
+                transform: translate(0, 0);
+            }
+            50% {
+                transform: translate(50px, 20px);
+            }
+        }
+
+        /* === 主容器 === */
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* === 应用标题 === */
+        .app-header {
+            text-align: center;
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.6s ease;
+        }
+
+        .app-title {
+            font-size: 2.5rem;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+            font-weight: 800;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .app-subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+        }
+
+        /* === 搜索区域 === */
+        .search-section {
+            margin-bottom: 2rem;
+            animation: fadeInUp 0.6s ease 0.2s backwards;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: white;
+            border-radius: 50px;
+            padding: 0.5rem 1rem;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 1rem;
+        }
+
+        .search-icon {
+            font-size: 1.5rem;
+            margin-right: 0.75rem;
+        }
+
+        .search-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 1.1rem;
+            padding: 0.75rem;
+            background: transparent;
+        }
+
+        .search-btn {
+            padding: 0.75rem 2rem;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        /* 快捷城市按钮 */
+        .quick-cities {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .city-btn {
+            padding: 0.5rem 1.5rem;
+            background: white;
+            border: 2px solid var(--primary-color);
+            color: var(--primary-color);
+            border-radius: 25px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .city-btn:hover {
+            background: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        /* 定位按钮 */
+        .location-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            padding: 1rem;
+            background: white;
+            border: 2px dashed var(--primary-color);
+            border-radius: 15px;
+            color: var(--primary-color);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+
+        .location-btn:hover {
+            background: var(--primary-color);
+            color: white;
+            border-style: solid;
+        }
+
+        .location-icon {
+            font-size: 1.3rem;
+        }
+
+        /* === 加载动画 === */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 3rem;
+        }
+
+        .loading.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            margin: 0 auto 1rem;
+            border: 4px solid #f3f4f6;
+            border-top: 4px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* === 天气卡片 === */
+        .weather-card {
+            display: none;
+            background: white;
+            border-radius: 25px;
+            padding: 2.5rem;
+            box-shadow: var(--shadow-lg);
+            margin-bottom: 2rem;
+            animation: scaleIn 0.5s ease;
+        }
+
+        .weather-card.show {
+            display: block;
+        }
+
+        /* 当前天气 */
+        .current-weather {
+            text-align: center;
+            padding-bottom: 2rem;
+            border-bottom: 2px solid var(--bg-light);
+            margin-bottom: 2rem;
+        }
+
+        .location-info {
+            margin-bottom: 1.5rem;
+        }
+
+        .city-name {
+            font-size: 2rem;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .update-time {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* 温度显示 */
+        .temperature-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .temp-main {
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .temperature {
+            font-size: 5rem;
+            font-weight: 800;
+            color: var(--primary-color);
+            line-height: 1;
+        }
+
+        .temp-unit {
+            font-size: 2rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .weather-icon {
+            font-size: 5rem;
+        }
+
+        /* 天气描述 */
+        .weather-description {
+            margin-top: 1rem;
+        }
+
+        .condition {
+            font-size: 1.5rem;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .temp-range {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        /* === 详细信息网格 === */
+        .weather-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .detail-card {
+            background: var(--bg-light);
+            padding: 1.5rem;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .detail-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .detail-icon {
+            font-size: 2.5rem;
+        }
+
+        .detail-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .detail-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        /* === 未来天气预报 === */
+        .forecast-section {
+            padding-top: 2rem;
+            border-top: 2px solid var(--bg-light);
+        }
+
+        .forecast-title {
+            font-size: 1.5rem;
+            color: var(--text-primary);
+            margin-bottom: 1.5rem;
+        }
+
+        .forecast-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+
+        .forecast-item {
+            background: var(--bg-light);
+            padding: 1.5rem 1rem;
+            border-radius: 15px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .forecast-item:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+            background: linear-gradient(135deg, #e0f2fe 0%, #ddd6fe 100%);
+        }
+
+        .forecast-day {
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.75rem;
+        }
+
+        .forecast-icon {
+            font-size: 2.5rem;
+            margin: 0.5rem 0;
+        }
+
+        .forecast-temp {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin: 0.5rem 0;
+        }
+
+        .forecast-condition {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* === 错误提示 === */
+        .error-message {
+            display: none;
+            background: #fee2e2;
+            border: 2px solid var(--danger-color);
+            border-radius: 15px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            animation: shake 0.5s ease;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .error-icon {
+            font-size: 3rem;
+            display: block;
+            margin-bottom: 1rem;
+        }
+
+        #errorText {
+            color: var(--danger-color);
+            font-weight: 600;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        /* 登录表单样式 */
+        .auth-container {
+            max-width: 400px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background: white;
+            border-radius: 20px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            z-index: 2;
+        }
+
+        .auth-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .auth-title {
+            font-size: 1.8rem;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .password-group {
+            position: relative;
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .password-strength {
+            height: 5px;
+            background: #eee;
+            border-radius: 5px;
+            margin-top: 0.5rem;
+            overflow: hidden;
+        }
+
+        .strength-fill {
+            height: 100%;
+            width: 0;
+            transition: width 0.3s ease;
+        }
+
+        .strength-fill.weak {
+            width: 30%;
+            background: #e74c3c;
+        }
+
+        .strength-fill.medium {
+            width: 60%;
+            background: #f39c12;
+        }
+
+        .strength-fill.strong {
+            width: 100%;
+            background: #27ae60;
+        }
+
+        .strength-text {
+            font-size: 0.85rem;
+            margin-top: 0.3rem;
+        }
+
+        .terms-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: var(--secondary-color);
+        }
+
+        .form-switch {
+            text-align: center;
+            margin-top: 1.5rem;
+        }
+
+        .switch-link {
+            color: var(--primary-color);
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .error-text {
+            color: var(--danger-color);
+            font-size: 0.85rem;
+            margin-top: 0.3rem;
+            display: none;
+        }
+
+        .error-text.show {
+            display: block;
+        }
+
+        .form-input.error {
+            border-color: var(--danger-color);
+        }
+
+        .auth-form {
+            display: none;
+        }
+
+        .auth-form.active {
+            display: block;
+        }
+
+        /* 最近搜索样式 */
+        .recent-searches {
+            background: white;
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 2rem;
+        }
+
+        .recent-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .recent-item {
+            padding: 0.5rem 1.2rem;
+            background: var(--bg-light);
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .recent-item:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* 使用说明样式 */
+        .info-section {
+            background: white;
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-md);
+        }
+
+        .info-list {
+            margin-top: 1rem;
+            padding-left: 1.5rem;
+            line-height: 1.6;
+        }
+
+        /* 动画效果 */
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes scaleIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 动态背景 -->
+    <div class="weather-background" id="weatherBg">
+        <div class="clouds">
+            <div class="cloud cloud-1"></div>
+            <div class="cloud cloud-2"></div>
+            <div class="cloud cloud-3"></div>
+        </div>
+    </div>
+
+    <!-- 主容器 -->
+    <div class="container">
+        <!-- 应用标题 -->
+        <header class="app-header">
+            <h1 class="app-title">🌤️ 智能天气预报</h1>
+            <p class="app-subtitle">实时了解全球天气状况</p>
+        </header>
+
+        <!-- 搜索区域 -->
+        <div class="search-section">
+            <form id="searchForm" class="search-form">
+                <div class="search-box">
+                    <!-- 搜索图标 -->
+                    <span class="search-icon">🔍</span>
+                    
+                    <!-- 城市搜索输入框 -->
+                    <input 
+                        type="text" 
+                        id="cityInput" 
+                        class="search-input" 
+                        placeholder="输入城市名称..."
+                        autocomplete="off"
+                        required
+                    >
+                    
+                    <!-- 搜索按钮 -->
+                    <button type="submit" class="search-btn">
+                        查询天气
+                    </button>
+                </div>
+
+                <!-- 常用城市快捷按钮 -->
+                <div class="quick-cities">
+                    <button type="button" class="city-btn" data-city="北京">北京</button>
+                    <button type="button" class="city-btn" data-city="上海">上海</button>
+                    <button type="button" class="city-btn" data-city="广州">广州</button>
+                    <button type="button" class="city-btn" data-city="深圳">深圳</button>
+                    <button type="button" class="city-btn" data-city="杭州">杭州</button>
+                    <button type="button" class="city-btn" data-city="成都">成都</button>
+                </div>
+            </form>
+
+            <!-- 定位按钮 -->
+            <button class="location-btn" id="locationBtn">
+                <span class="location-icon">📍</span>
+                使用当前位置
+            </button>
+        </div>
+
+        <!-- 登录/注册表单 -->
+        <div class="auth-container">
+            <div class="auth-header">
+                <h2 class="auth-title">账户管理</h2>
+                <p>登录或注册以保存您的偏好设置</p>
+            </div>
+
+            <!-- 登录表单 -->
+            <div id="loginForm" class="auth-form active">
+                <form id="loginFormElement">
+                    <div class="form-group">
+                        <label class="form-label" for="loginEmail">邮箱</label>
+                        <input type="email" id="loginEmail" class="form-input" required>
+                        <div id="loginEmailError" class="error-text"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="loginPassword">密码</label>
+                        <div class="password-group">
+                            <input type="password" id="loginPassword" class="form-input" required>
+                            <button type="button" id="toggleLoginPassword" class="toggle-password">👁️</button>
+                        </div>
+                        <div id="loginPasswordError" class="error-text"></div>
+                    </div>
+
+                    <div class="terms-group">
+                        <input type="checkbox" id="rememberMe">
+                        <label for="rememberMe">记住我</label>
+                    </div>
+
+                    <button type="submit" class="btn">登录</button>
+
+                    <div class="form-switch">
+                        还没有账户? <a href="#" class="switch-link" data-target="register">注册</a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 注册表单 -->
+            <div id="registerForm" class="auth-form">
+                <form id="registerFormElement">
+                    <div class="form-group">
+                        <label class="form-label" for="registerName">用户名</label>
+                        <input type="text" id="registerName" class="form-input" required>
+                        <div id="registerNameError" class="error-text"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="registerEmail">邮箱</label>
+                        <input type="email" id="registerEmail" class="form-input" required>
+                        <div id="registerEmailError" class="error-text"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="registerPassword">密码</label>
+                        <div class="password-group">
+                            <input type="password" id="registerPassword" class="form-input" required>
+                            <button type="button" id="toggleRegisterPassword" class="toggle-password">👁️</button>
+                        </div>
+                        <div class="password-strength">
+                            <div class="strength-fill"></div>
+                        </div>
+                        <div class="strength-text"></div>
+                        <div id="registerPasswordError" class="error-text"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="confirmPassword">确认密码</label>
+                        <input type="password" id="confirmPassword" class="form-input" required>
+                        <div id="confirmPasswordError" class="error-text"></div>
+                    </div>
+
+                    <div class="terms-group">
+                        <input type="checkbox" id="agreeTerms" required>
+                        <label for="agreeTerms">我同意用户协议和隐私政策</label>
+                    </div>
+
+                    <button type="submit" class="btn">注册</button>
+
+                    <div class="form-switch">
+                        已有账户? <a href="#" class="switch-link" data-target="login">登录</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 加载动画 -->
+        <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
+            <p>正在获取天气数据...</p>
+        </div>
+
+        <!-- 主天气卡片 -->
+        <div class="weather-card" id="weatherCard">
+            <!-- 当前天气信息 -->
+            <div class="current-weather">
+                <div class="location-info">
+                    <h2 class="city-name" id="cityName">--</h2>
+                    <p class="update-time" id="updateTime">--</p>
+                </div>
+
+                <div class="temperature-display">
+                    <!-- 温度显示 -->
+                    <div class="temp-main">
+                        <span class="temperature" id="temperature">--</span>
+                        <span class="temp-unit">°C</span>
+                    </div>
+                    <!-- 天气图标 -->
+                    <div class="weather-icon" id="weatherIcon">
+                        <span class="icon-emoji">☀️</span>
+                    </div>
+                </div>
+
+                <!-- 天气描述 -->
+                <div class="weather-description">
+                    <p class="condition" id="condition">--</p>
+                    <p class="temp-range">
+                        <span id="tempMin">--</span>°C ~ <span id="tempMax">--</span>°C
+                    </p>
+                </div>
+            </div>
+
+            <!-- 详细信息网格 -->
+            <div class="weather-details">
+                <div class="detail-card">
+                    <div class="detail-icon">💧</div>
+                    <div class="detail-info">
+                        <p class="detail-label">湿度</p>
+                        <p class="detail-value" id="humidity">--</p>
+                    </div>
+                </div>
+
+                <div class="detail-card">
+                    <div class="detail-icon">💨</div>
+                    <div class="detail-info">
+                        <p class="detail-label">风速</p>
+                        <p class="detail-value" id="windSpeed">--</p>
+                    </div>
+                </div>
+
+                <div class="detail-card">
+                    <div class="detail-icon">🌡️</div>
+                    <div class="detail-info">
+                        <p class="detail-label">体感温度</p>
+                        <p class="detail-value" id="feelsLike">--</p>
+                    </div>
+                </div>
+
+                <div class="detail-card">
+                    <div class="detail-icon">👁️</div>
+                    <div class="detail-info">
+                        <p class="detail-label">能见度</p>
+                        <p class="detail-value" id="visibility">--</p>
+                    </div>
+                </div>
+
+                <div class="detail-card">
+                    <div class="detail-icon">🌅</div>
+                    <div class="detail-info">
+                        <p class="detail-label">日出</p>
+                        <p class="detail-value" id="sunrise">--</p>
+                    </div>
+                </div>
+
+                <div class="detail-card">
+                    <div class="detail-icon">🌇</div>
+                    <div class="detail-info">
+                        <p class="detail-label">日落</p>
+                        <p class="detail-value" id="sunset">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 未来天气预报 -->
+            <div class="forecast-section">
+                <h3 class="forecast-title">未来天气</h3>
+                <div class="forecast-list" id="forecastList">
+                    <!-- 预报项将通过JavaScript动态添加 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error-message" id="errorMessage">
+            <span class="error-icon">⚠️</span>
+            <p id="errorText">获取天气信息失败，请检查城市名称或稍后重试</p>
+        </div>
+
+        <!-- 最近搜索 -->
+        <div class="recent-searches" id="recentSearches">
+            <h3>最近搜索</h3>
+            <div class="recent-list" id="recentList">
+                <!-- 最近搜索项将通过JavaScript动态添加 -->
+            </div>
+        </div>
+
+        <!-- 使用说明 -->
+        <div class="info-section">
+            <h3>💡 使用说明</h3>
+            <ul class="info-list">
+                <li>在搜索框输入城市名称查询天气</li>
+                <li>点击快捷城市按钮快速查看主要城市天气</li>
+                <li>使用定位按钮获取当前位置天气</li>
+                <li>查看详细的天气指标和未来天气预报</li>
+                <li>最近搜索记录会自动保存</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 天气应用类
+        class WeatherApp {
+            constructor() {
+                // 模拟天气数据（实际项目中应使用真实API）
+                this.mockWeatherData = this.generateMockData();
+                
+                // 最近搜索记录
+                this.recentSearches = [];
+                
+                // 获取DOM元素
+                this.cityInput = document.getElementById('cityInput');
+                this.searchForm = document.getElementById('searchForm');
+                this.loading = document.getElementById('loading');
+                this.weatherCard = document.getElementById('weatherCard');
+                this.errorMessage = document.getElementById('errorMessage');
+                this.weatherBg = document.getElementById('weatherBg');
+                this.recentList = document.getElementById('recentList');
+                
+                // 初始化
+                this.initializeEventListeners();
+                this.loadRecentSearches();
+            }
+
+            // 生成模拟天气数据
+            generateMockData() {
+                return {
+                    '北京': {
+                        name: '北京',
+                        temp: 15,
+                        tempMin: 10,
+                        tempMax: 20,
+                        condition: '晴天',
+                        icon: '☀️',
+                        humidity: 45,
+                        windSpeed: 12,
+                        feelsLike: 14,
+                        visibility: 10,
+                        sunrise: '06:30',
+                        sunset: '18:45',
+                        forecast: [
+                            { day: '明天', icon: '⛅', temp: '12 / 22', condition: '多云' },
+                            { day: '后天', icon: '🌧️', temp: '10 / 18', condition: '小雨' },
+                            { day: '周四', icon: '☀️', temp: '13 / 21', condition: '晴' },
+                            { day: '周五', icon: '⛅', temp: '11 / 19', condition: '多云' }
+                        ]
+                    },
+                    '上海': {
+                        name: '上海',
+                        temp: 18,
+                        tempMin: 15,
+                        tempMax: 22,
+                        condition: '多云',
+                        icon: '⛅',
+                        humidity: 65,
+                        windSpeed: 15,
+                        feelsLike: 17,
+                        visibility: 8,
+                        sunrise: '06:15',
+                        sunset: '18:30',
+                        forecast: [
+                            { day: '明天', icon: '🌧️', temp: '16 / 20', condition: '小雨' },
+                            { day: '后天', icon: '⛅', temp: '14 / 21', condition: '多云' },
+                            { day: '周四', icon: '☀️', temp: '15 / 23', condition: '晴' },
+                            { day: '周五', icon: '🌧️', temp: '13 / 19', condition: '阵雨' }
+                        ]
+                    },
+                    '广州': {
+                        name: '广州',
+                        temp: 25,
+                        tempMin: 22,
+                        tempMax: 28,
+                        condition: '晴朗',
+                        icon: '☀️',
+                        humidity: 70,
+                        windSpeed: 10,
+                        feelsLike: 26,
+                        visibility: 12,
+                        sunrise: '06:45',
+                        sunset: '18:20',
+                        forecast: [
+                            { day: '明天', icon: '☀️', temp: '23 / 29', condition: '晴' },
+                            { day: '后天', icon: '⛅', temp: '22 / 27', condition: '多云' },
+                            { day: '周四', icon: '🌧️', temp: '21 / 26', condition: '雷阵雨' },
+                            { day: '周五', icon: '⛅', temp: '22 / 28', condition: '多云' }
+                        ]
+                    },
+                    '深圳': {
+                        name: '深圳',
+                        temp: 26,
+                        tempMin: 23,
+                        tempMax: 29,
+                        condition: '晴朗',
+                        icon: '☀️',
+                        humidity: 68,
+                        windSpeed: 11,
+                        feelsLike: 27,
+                        visibility: 15,
+                        sunrise: '06:40',
+                        sunset: '18:25',
+                        forecast: [
+                            { day: '明天', icon: '☀️', temp: '24 / 30', condition: '晴' },
+                            { day: '后天', icon: '⛅', temp: '23 / 28', condition: '多云' },
+                            { day: '周四', icon: '🌧️', temp: '22 / 27', condition: '雷阵雨' },
+                            { day: '周五', icon: '☀️', temp: '23 / 29', condition: '晴' }
+                        ]
+                    },
+                    '杭州': {
+                        name: '杭州',
+                        temp: 20,
+                        tempMin: 16,
+                        tempMax: 24,
+                        condition: '多云',
+                        icon: '⛅',
+                        humidity: 60,
+                        windSpeed: 13,
+                        feelsLike: 19,
+                        visibility: 9,
+                        sunrise: '06:25',
+                        sunset: '18:35',
+                        forecast: [
+                            { day: '明天', icon: '🌧️', temp: '17 / 22', condition: '小雨' },
+                            { day: '后天', icon: '⛅', temp: '16 / 23', condition: '多云' },
+                            { day: '周四', icon: '☀️', temp: '17 / 25', condition: '晴' },
+                            { day: '周五', icon: '⛅', temp: '16 / 24', condition: '多云' }
+                        ]
+                    },
+                    '成都': {
+                        name: '成都',
+                        temp: 17,
+                        tempMin: 13,
+                        tempMax: 21,
+                        condition: '阴天',
+                        icon: '☁️',
+                        humidity: 75,
+                        windSpeed: 8,
+                        feelsLike: 16,
+                        visibility: 6,
+                        sunrise: '06:50',
+                        sunset: '18:40',
+                        forecast: [
+                            { day: '明天', icon: '🌧️', temp: '14 / 19', condition: '小雨' },
+                            { day: '后天', icon: '☁️', temp: '13 / 20', condition: '阴' },
+                            { day: '周四', icon: '⛅', temp: '14 / 22', condition: '多云' },
+                            { day: '周五', icon: '☁️', temp: '13 / 21', condition: '阴' }
+                        ]
+                    }
+                };
+            }
+
+            // 初始化事件监听器
+            initializeEventListeners() {
+                // 表单提交事件
+                this.searchForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const city = this.cityInput.value.trim();
+                    if (city) {
+                        this.searchWeather(city);
+                    }
+                });
+
+                // 快捷城市按钮
+                document.querySelectorAll('.city-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const city = btn.dataset.city;
+                        this.searchWeather(city);
+                    });
+                });
+
+                // 定位按钮
+                document.getElementById('locationBtn').addEventListener('click', () => {
+                    this.getCurrentLocation();
+                });
+
+                // 最近搜索项点击事件委托
+                this.recentList.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('recent-item')) {
+                        this.searchWeather(e.target.textContent);
+                    }
+                });
+            }
+
+            // 搜索天气
+            async searchWeather(city) {
+                // 显示加载动画
+                this.showLoading();
+                
+                // 隐藏之前的内容
+                this.weatherCard.classList.remove('show');
+                this.errorMessage.classList.remove('show');
+
+                // 模拟API延迟
+                await this.delay(800);
+
+                // 获取天气数据
+                const weatherData = this.mockWeatherData[city];
+
+                if (weatherData) {
+                    // 显示天气信息
+                    this.displayWeather(weatherData);
+                    // 添加到最近搜索
+                    this.addToRecentSearches(city);
+                    // 更新背景
+                    this.updateBackground(weatherData.condition);
+                } else {
+                    // 显示错误信息
+                    this.showError(`未找到"${city}"的天气信息`);
+                }
+
+                // 隐藏加载动画
+                this.hideLoading();
+            }
+
+            // 显示天气信息
+            displayWeather(data) {
+                // 更新当前天气
+                document.getElementById('cityName').textContent = data.name;
+                document.getElementById('updateTime').textContent = 
+                    `更新时间: ${this.getCurrentTime()}`;
+                
+                // 温度和天气图标
+                document.getElementById('temperature').textContent = Math.round(data.temp);
+                document.getElementById('weatherIcon').innerHTML = 
+                    `<span class="icon-emoji">${data.icon}</span>`;
+                
+                // 天气描述
+                document.getElementById('condition').textContent = data.condition;
+                document.getElementById('tempMin').textContent = data.tempMin;
+                document.getElementById('tempMax').textContent = data.tempMax;
+
+                // 详细信息
+                document.getElementById('humidity').textContent = `${data.humidity}%`;
+                document.getElementById('windSpeed').textContent = `${data.windSpeed} km/h`;
+                document.getElementById('feelsLike').textContent = `${data.feelsLike}°C`;
+                document.getElementById('visibility').textContent = `${data.visibility} km`;
+                document.getElementById('sunrise').textContent = data.sunrise;
+                document.getElementById('sunset').textContent = data.sunset;
+
+                // 渲染未来天气预报
+                this.renderForecast(data.forecast);
+
+                // 显示天气卡片
+                this.weatherCard.classList.add('show');
+            }
+
+            // 渲染未来天气预报
+            renderForecast(forecast) {
+                const forecastList = document.getElementById('forecastList');
+                forecastList.innerHTML = '';
+
+                forecast.forEach(day => {
+                    const forecastItem = document.createElement('div');
+                    forecastItem.className = 'forecast-item';
+                    forecastItem.innerHTML = `
+                        <div class="forecast-day">${day.day}</div>
+                        <div class="forecast-icon">${day.icon}</div>
+                        <div class="forecast-temp">${day.temp}°C</div>
+                        <div class="forecast-condition">${day.condition}</div>
+                    `;
+                    forecastList.appendChild(forecastItem);
+                });
+            }
+
+            // 获取当前位置
+            getCurrentLocation() {
+                // 检查浏览器是否支持地理定位
+                if ('geolocation' in navigator) {
+                    this.showLoading();
+                    
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            // 这里简化处理，实际应用中应该通过经纬度调用逆地理编码API获取城市名
+                            const { latitude, longitude } = position.coords;
+                            console.log(`获取位置成功: 纬度 ${latitude}, 经度 ${longitude}`);
+                            
+                            // 模拟根据位置获取城市（实际应用中需要真实API）
+                            const mockCity = '北京'; // 仅作示例
+                            
+                            this.hideLoading();
+                            this.searchWeather(mockCity);
+                        },
+                        (error) => {
+                            this.hideLoading();
+                            let errorMsg = '无法获取位置信息';
+                            switch(error.code) {
+                                case 1:
+                                    errorMsg = '请允许位置权限以获取当前天气';
+                                    break;
+                                case 2:
+                                    errorMsg = '无法获取位置信息，请稍后重试';
+                                    break;
+                                case 3:
+                                    errorMsg = '获取位置超时';
+                                    break;
+                            }
+                            this.showError(errorMsg);
+                        }
+                    );
+                } else {
+                    this.showError('您的浏览器不支持地理定位功能');
+                }
+            }
+
+            // 添加到最近搜索
+            addToRecentSearches(city) {
+                // 去重: 如果已存在,先移除
+                this.recentSearches = this.recentSearches.filter(c => c !== city);
+                
+                // 添加到开头
+                this.recentSearches.unshift(city);
+                
+                // 限制数量
+                if (this.recentSearches.length > 5) {
+                    this.recentSearches.pop();
+                }
+
+                // 持久化
+                this.saveRecentSearches();
+                
+                // 更新显示
+                this.renderRecentSearches();
+            }
+
+            // 渲染最近搜索
+            renderRecentSearches() {
+                this.recentList.innerHTML = '';
+                
+                this.recentSearches.forEach(city => {
+                    const item = document.createElement('div');
+                    item.className = 'recent-item';
+                    item.textContent = city;
+                    this.recentList.appendChild(item);
+                });
+            }
+
+            // 保存最近搜索到本地存储
+            saveRecentSearches() {
+                try {
+                    localStorage.setItem('recentWeatherSearches', 
+                        JSON.stringify(this.recentSearches));
+                } catch (e) {
+                    console.error('保存最近搜索失败:', e);
+                }
+            }
+
+            // 从本地存储加载最近搜索
+            loadRecentSearches() {
+                try {
+                    const saved = localStorage.getItem('recentWeatherSearches');
+                    if (saved) {
+                        this.recentSearches = JSON.parse(saved);
+                        this.renderRecentSearches();
+                    }
+                } catch (e) {
+                    console.error('加载最近搜索失败:', e);
+                }
+            }
+
+            // 更新背景
+            updateBackground(condition) {
+                // 移除所有天气类
+                this.weatherBg.classList.remove('clear', 'cloudy', 'rainy', 'snowy', 'night');
+                
+                // 根据天气状况添加对应的类
+                if (condition.includes('晴')) {
+                    this.weatherBg.classList.add('clear');
+                } else if (condition.includes('云') || condition.includes('阴')) {
+                    this.weatherBg.classList.add('cloudy');
+                } else if (condition.includes('雨') || condition.includes('雷')) {
+                    this.weatherBg.classList.add('rainy');
+                } else if (condition.includes('雪')) {
+                    this.weatherBg.classList.add('snowy');
+                }
+                
+                // 简单的夜间判断（实际应用中应根据日出日落时间判断）
+                const hour = new Date().getHours();
+                if (hour < 6 || hour >= 18) {
+                    this.weatherBg.classList.add('night');
+                }
+            }
+
+            // 显示加载动画
+            showLoading() {
+                this.loading.classList.add('show');
+            }
+
+            // 隐藏加载动画
+            hideLoading() {
+                this.loading.classList.remove('show');
+            }
+
+            // 显示错误信息
+            showError(message) {
+                document.getElementById('errorText').textContent = message;
+                this.errorMessage.classList.add('show');
+            }
+
+            // 获取当前时间
+            getCurrentTime() {
+                const now = new Date();
+                return now.toLocaleTimeString('zh-CN', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+            }
+
+            // 延迟函数
+            delay(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        // 天气应用登录注册系统
+        class WeatherAuthSystem {
+            constructor() {
+                // 获取DOM元素
+                this.loginForm = document.getElementById('loginForm');
+                this.registerForm = document.getElementById('registerForm');
+                this.switchButtons = document.querySelectorAll('.switch-link');
+                
+                // 登录表单元素
+                this.loginFormElement = document.getElementById('loginFormElement');
+                this.loginEmail = document.getElementById('loginEmail');
+                this.loginPassword = document.getElementById('loginPassword');
+                this.toggleLoginPassword = document.getElementById('toggleLoginPassword');
+                
+                // 注册表单元素
+                this.registerFormElement = document.getElementById('registerFormElement');
+                this.registerName = document.getElementById('registerName');
+                this.registerEmail = document.getElementById('registerEmail');
+                this.registerPassword = document.getElementById('registerPassword');
+                this.confirmPassword = document.getElementById('confirmPassword');
+                this.toggleRegisterPassword = document.getElementById('toggleRegisterPassword');
+                this.agreeTerms = document.getElementById('agreeTerms');
+                
+                // 绑定事件
+                this.bindEvents();
+            }
+
+            // 绑定所有事件
+            bindEvents() {
+                // 表单切换
+                this.switchButtons.forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        this.switchForm(btn.dataset.target);
+                    });
+                });
+
+                // 密码显示/隐藏
+                this.toggleLoginPassword.addEventListener('click', () => {
+                    this.togglePasswordVisibility(this.loginPassword, this.toggleLoginPassword);
+                });
+
+                this.toggleRegisterPassword.addEventListener('click', () => {
+                    this.togglePasswordVisibility(this.registerPassword, this.toggleRegisterPassword);
+                });
+
+                // 登录表单提交
+                this.loginFormElement.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleLogin();
+                });
+
+                // 注册表单提交
+                this.registerFormElement.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleRegister();
+                });
+
+                // 密码强度检测
+                this.registerPassword.addEventListener('input', () => {
+                    this.checkPasswordStrength();
+                });
+
+                // 实时验证
+                this.loginEmail.addEventListener('blur', () => this.validateEmail(this.loginEmail, 'loginEmailError'));
+                this.registerEmail.addEventListener('blur', () => this.validateEmail(this.registerEmail, 'registerEmailError'));
+                this.registerName.addEventListener('blur', () => this.validateUsername());
+                this.confirmPassword.addEventListener('blur', () => this.validatePasswordMatch());
+            }
+
+            // 切换登录/注册表单
+            switchForm(target) {
+                if (target === 'login') {
+                    this.loginForm.classList.add('active');
+                    this.registerForm.classList.remove('active');
+                } else if (target === 'register') {
+                    this.registerForm.classList.add('active');
+                    this.loginForm.classList.remove('active');
+                }
+            }
+
+            // 切换密码可见性
+            togglePasswordVisibility(input, button) {
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    button.textContent = '🙈';
+                } else {
+                    input.type = 'password';
+                    button.textContent = '👁️';
+                }
+            }
+
+            // 验证邮箱格式
+            validateEmail(input, errorId) {
+                const email = input.value.trim();
+                const errorElement = document.getElementById(errorId);
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                if (email === '') {
+                    this.showError(input, errorElement, '邮箱不能为空');
+                    return false;
+                } else if (!emailRegex.test(email)) {
+                    this.showError(input, errorElement, '邮箱格式不正确');
+                    return false;
+                } else {
+                    this.clearError(input, errorElement);
+                    return true;
+                }
+            }
+
+            // 验证用户名
+            validateUsername() {
+                const username = this.registerName.value.trim();
+                const errorElement = document.getElementById('registerNameError');
+
+                if (username === '') {
+                    this.showError(this.registerName, errorElement, '用户名不能为空');
+                    return false;
+                } else if (username.length < 3) {
+                    this.showError(this.registerName, errorElement, '用户名至少3个字符');
+                    return false;
+                } else if (username.length > 20) {
+                    this.showError(this.registerName, errorElement, '用户名最多20个字符');
+                    return false;
+                } else {
+                    this.clearError(this.registerName, errorElement);
+                    return true;
+                }
+            }
+
+            // 验证密码
+            validatePassword(input, errorId) {
+                const password = input.value;
+                const errorElement = document.getElementById(errorId);
+
+                if (password === '') {
+                    this.showError(input, errorElement, '密码不能为空');
+                    return false;
+                } else if (password.length < 6) {
+                    this.showError(input, errorElement, '密码至少6个字符');
+                    return false;
+                } else {
+                    this.clearError(input, errorElement);
+                    return true;
+                }
+            }
+
+            // 验证密码匹配
+            validatePasswordMatch() {
+                const password = this.registerPassword.value;
+                const confirm = this.confirmPassword.value;
+                const errorElement = document.getElementById('confirmPasswordError');
+
+                if (confirm === '') {
+                    this.showError(this.confirmPassword, errorElement, '请确认密码');
+                    return false;
+                } else if (password !== confirm) {
+                    this.showError(this.confirmPassword, errorElement, '两次密码不一致');
+                    return false;
+                } else {
+                    this.clearError(this.confirmPassword, errorElement);
+                    return true;
+                }
+            }
+
+            // 检测密码强度
+            checkPasswordStrength() {
+                const password = this.registerPassword.value;
+                const strengthBar = document.querySelector('.strength-fill');
+                const strengthText = document.querySelector('.strength-text');
+
+                if (password.length === 0) {
+                    strengthBar.className = 'strength-fill';
+                    strengthText.textContent = '';
+                    return;
+                }
+
+                let strength = 0;
+
+                // 长度检查
+                if (password.length >= 6) strength++;
+                if (password.length >= 10) strength++;
+
+                // 包含数字
+                if (/\d/.test(password)) strength++;
+
+                // 包含小写字母
+                if (/[a-z]/.test(password)) strength++;
+
+                // 包含大写字母
+                if (/[A-Z]/.test(password)) strength++;
+
+                // 包含特殊字符
+                if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) strength++;
+
+                // 设置强度等级
+                if (strength <= 2) {
+                    strengthBar.className = 'strength-fill weak';
+                    strengthText.textContent = '密码强度: 弱 ⚠️';
+                    strengthText.style.color = '#e74c3c';
+                } else if (strength <= 4) {
+                    strengthBar.className = 'strength-fill medium';
+                    strengthText.textContent = '密码强度: 中等 ⚡';
+                    strengthText.style.color = '#f39c12';
+                } else {
+                    strengthBar.className = 'strength-fill strong';
+                    strengthText.textContent = '密码强度: 强 ✅';
+                    strengthText.style.color = '#27ae60';
+                }
+            }
+
+            // 显示错误信息
+            showError(input, errorElement, message) {
+                input.classList.add('error');
+                errorElement.textContent = message;
+                errorElement.classList.add('show');
+            }
+
+            // 清除错误信息
+            clearError(input, errorElement) {
+                input.classList.remove('error');
+                errorElement.textContent = '';
+                errorElement.classList.remove('show');
+            }
+
+            // 处理登录
+            handleLogin() {
+                // 验证邮箱
+                const emailValid = this.validateEmail(this.loginEmail, 'loginEmailError');
+                
+                // 验证密码
+                const passwordValid = this.validatePassword(this.loginPassword, 'loginPasswordError');
+
+                if (emailValid && passwordValid) {
+                    // 获取表单数据
+                    const loginData = {
+                        email: this.loginEmail.value.trim(),
+                        password: this.loginPassword.value,
+                        remember: document.getElementById('rememberMe').checked
+                    };
+
+                    // 模拟登录请求
+                    this.simulateLogin(loginData);
+                }
+            }
+
+            // 处理注册
+            handleRegister() {
+                // 验证所有字段
+                const nameValid = this.validateUsername();
+                const emailValid = this.validateEmail(this.registerEmail, 'registerEmailError');
+                const passwordValid = this.validatePassword(this.registerPassword, 'registerPasswordError');
+                const matchValid = this.validatePasswordMatch();
+                const termsAgreed = this.agreeTerms.checked;
+
+                if (!termsAgreed) {
+                    alert('⚠️ 请同意用户协议和隐私政策');
+                    return;
+                }
+
+                if (nameValid && emailValid && passwordValid && matchValid && termsAgreed) {
+                    // 获取表单数据
+                    const registerData = {
+                        name: this.registerName.value.trim(),
+                        email: this.registerEmail.value.trim(),
+                        password: this.registerPassword.value
+                    };
+
+                    // 模拟注册请求
+                    this.simulateRegister(registerData);
+                }
+            }
+
+            // 模拟登录
+            simulateLogin(data) {
+                this.showLoading();
+                
+                // 模拟API请求延迟
+                setTimeout(() => {
+                    this.hideLoading();
+                    
+                    // 简单验证（实际应用中应该发送到服务器验证）
+                    if (data.email && data.password) {
+                        alert('登录成功！');
+                        // 可以在这里添加登录状态管理逻辑
+                    } else {
+                        alert('登录失败，请检查账号密码');
+                    }
+                }, 1000);
+            }
+
+            // 模拟注册
+            simulateRegister(data) {
+                this.showLoading();
+                
+                // 模拟API请求延迟
+                setTimeout(() => {
+                    this.hideLoading();
+                    
+                    // 简单验证（实际应用中应该发送到服务器验证）
+                    alert(`注册成功！欢迎您，${data.name}！`);
+                    this.switchForm('login');
+                    
+                    // 自动填充邮箱以便登录
+                    this.loginEmail.value = data.email;
+                }, 1000);
+            }
+
+            // 显示加载状态
+            showLoading() {
+                document.body.style.cursor = 'wait';
+            }
+
+            // 隐藏加载状态
+            hideLoading() {
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        // 页面加载完成后初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            const weatherApp = new WeatherApp();
+            const authSystem = new WeatherAuthSystem();
+        });
+    </script>
+</body>
+</html>
